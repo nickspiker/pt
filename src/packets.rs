@@ -10,7 +10,7 @@
 //! - CONTROL: VSF packet for flow control (pause/resume/slow_down)
 //! - COMPLETE: VSF packet with final hash verification
 
-use crate::network::fgtw::Keypair;
+use fgtw::keys::Keypair;
 
 /// SPEC packet - initiates a large transfer
 ///

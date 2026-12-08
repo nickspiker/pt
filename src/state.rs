@@ -139,10 +139,7 @@ impl OutboundTransfer {
         self.spec_retry_count += 1;
 
         // MILLISECOND ladder (Nick 2026-09-02, LAN-latency tune): 200ms → 400 → 800 → 1.6s → 3.2s (capped 6.4s), JITTERED 50–100% so peers riding out a shared outage don't sync into a retransmit storm. The SPEC handshake is the ONE PT timer that couldn't self-tune — a SPEC retry fires only while UN-acked, so no RTT sample exists yet (the SPEC-ACK would be the first), forcing a fixed ladder. The old 1s→32s floor was WAN-conservative: a dropped SPEC on a <1ms LAN waited a full second to recover. 200ms is ~10× snappier on LAN loss, still ≥1× a typical WAN RTT (a premature retry is one cheap dedup'd SPEC packet), and it pulls the relay fallback (SPEC_MAX_RETRIES) in to ~6s — exactly the earlier-is-better trigger the asymmetric-reachability peers needed. The DATA path already self-tunes on measured RTO; this brings the handshake in line.
-        self.spec_next_delay = crate::jitter_dur(std::cmp::min(
-            Duration::from_millis(100u64 << self.spec_retry_count.min(6)),
-            Duration::from_millis(6400),
-        ));
+        self.spec_next_delay = super::jitter(std::cmp::min(Duration::from_millis(100u64 << self.spec_retry_count.min(6)), Duration::from_millis(6400)), now);
     }
 
     /// Check if TCP should be used in parallel (after 1s) Returns true when transfer is old enough that TCP should be tried alongside UDP
@@ -154,7 +151,7 @@ impl OutboundTransfer {
     pub fn should_relay_fallback(&self) -> bool {
         // A chat-sized frame (the rank's interactive class) goes to the relay after its second unanswered SPEC (~0.6 s on the ladder): with direct-first routing (Nick 2026-11-07) this ladder is a chat's only way onto the relay, and a person waits on it.
         // A bulk payload keeps the full ladder and the TCP try first, so a slow direct path is not doubled over fgtw.org.
-        let small = self.original_payload.as_ref().is_some_and(|p| p.len() <= crate::network::rank::INTERACTIVE_MAX as usize);
+        let small = self.original_payload.as_ref().is_some_and(|p| p.len() <= crate::rank::INTERACTIVE_MAX as usize);
         if small {
             return self.spec_retry_count >= Self::SPEC_RELAY_RETRIES_SMALL;
         }
@@ -241,7 +238,7 @@ impl OutboundTransfer {
             self.complete_received = true;
             true
         } else {
-            crate::log("PT: COMPLETE verification failed");
+            crate::logf!("PT: COMPLETE verification failed");
             self.state = TransferState::Failed;
             false
         }
@@ -353,7 +350,7 @@ impl OutboundPacket {
             Duration::from_secs(1 << self.retry_count.min(6)),
             Self::MAX_BACKOFF,
         );
-        self.next_delay = crate::jitter_dur(base);
+        self.next_delay = super::jitter(base, now);
     }
 
     /// True when the in-flight head's backoff has elapsed and it should be retransmitted.
@@ -429,7 +426,7 @@ impl InboundTransfer {
         let success = self.receive_buffer.verify();
 
         if success {
-            crate::log("PT: Transfer verified successfully");
+            crate::logf!("PT: Transfer verified successfully");
         } else {
             crate::logf!(
                 "PT: Hash mismatch - expected {}, got {}",

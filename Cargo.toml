@@ -1,0 +1,19 @@
+[package]
+name = "pt"
+version = "0.0.0"
+edition = "2021"
+authors = ["The Photon team <fractaldecoder@proton.me>"]
+description = "Photon Transport: reliable delivery over datagrams, the time and the sockets its host's"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/nickspiker/pt"
+# A sibling by path, like the rest of the family: never on crates.io (owner, 2026-12-08).
+publish = false
+
+[dependencies]
+vsf = { path = "../vsf", features = ["crypto"] }
+fgtw = { path = "../fgtw", default-features = false, features = ["std"] }
+spirix = { path = "../spirix", default-features = false, features = ["alloc"] }
+blake3 = "1.5"
+ed25519-dalek = "2"
+bitvec = "1.0.1"
+hex = "0.4.3"
